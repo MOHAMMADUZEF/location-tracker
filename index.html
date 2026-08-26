@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <title>LOCATION-TRACKER</title>
+    <style>
+        #map{
+            height: 500px;
+            width: 100%;
+        }
+        h1{
+            text-align: center;
+        }
+        p{
+            text-align: center;
+        }
+        button{
+            display: inline-block;
+            margin: 5px auto;
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #journey-status {
+            text-align: center;
+            font-weight: bold;
+            margin: 10px 0;
+            color: #333;
+        }
+        body{
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>My Location Tracker</h1>
+    <p>Click the button to add a random location</p>
+    <button onclick="addLocation()">Add Random Location</button>
+    <button onclick="removeLocation()">Remove All Pins</button>
+    <button onclick="startjourney()" id="startBtn">Start Journey</button>
+    <button onclick="endjourney()" id="endBtn">Save Journey</button>
+    <button onclick="removeLatestPin()">Remove Latest Pin</button>
+    <button onclick="stopjourney()">Stop Journey (Clear All)</button>
+    
+    <div id="journey-status">🔴 Journey mode: OFF</div>
+
+    <div id="map"></div>
+</body>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize the map
+let mymap = L.map('map').setView([20, 0], 2)
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(mymap)
+
+// Group for random markers
+let markerGroup = L.featureGroup().addTo(mymap)
+
+// Journey variables
+let isJourneyMode = false
+let journeyPoints = []       // Stores coordinates
+let journeyMarkers = []      // Stores marker objects
+let journeyLine = null       // Stores the line
+let pinCount = 0             // Tracks number of pins
+
+// Function to add random location
+function addLocation() {
+    let lt = (Math.random() * 180) - 90
+    let lg = (Math.random() * 360) - 180
+    L.marker([lt, lg])
+        .bindPopup("Latitude: " + lt.toFixed(4) + ", Longitude: " + lg.toFixed(4))
+        .addTo(markerGroup)
+}
+
+// Function to remove all random pins
+function removeLocation() {
+    markerGroup.clearLayers()
+}
+
+// Start journey mode
+function startjourney() {
+    isJourneyMode = true
+    document.getElementById('journey-status').innerHTML = '🟢 Journey mode: ON - Click on map to add locations!'
+    document.getElementById('startBtn').style.backgroundColor = '#ff9800'
+    alert('Click anywhere on the map to add your journey stops!')
+}
+
+// End journey mode
+function endjourney() {
+    isJourneyMode = false
+    document.getElementById('journey-status').innerHTML = '🔴 Journey mode: OFF - Journey saved!'
+    document.getElementById('startBtn').style.backgroundColor = '#4CAF50'
+    
+    if (journeyPoints.length > 0) {
+        alert('Journey saved! You added ' + journeyPoints.length + ' locations.')
+    }
+}
+
+// Remove the latest pin from journey
+function removeLatestPin() {
+    if (journeyPoints.length === 0) {
+        alert('No pins to remove!')
+        return
+    }
+    
+    // Remove the last point from array
+    journeyPoints.pop()
+    
+    // Remove the last marker from map
+    let lastMarker = journeyMarkers.pop()
+    mymap.removeLayer(lastMarker)
+    
+    // Update the line
+    updateJourneyLine()
+    
+    // Update status
+    document.getElementById('journey-status').innerHTML = 
+        '🟢 Journey mode: ON - ' + journeyPoints.length + ' pins remaining'
+}
+
+// Function to update the journey line
+function updateJourneyLine() {
+    // Remove old line if it exists
+    if (journeyLine) {
+        mymap.removeLayer(journeyLine)
+    }
+    
+    // If there are 2 or more points, draw a line
+    if (journeyPoints.length >= 2) {
+        journeyLine = L.polyline(journeyPoints, {
+            color: 'blue',
+            weight: 3,
+            opacity: 0.8
+        }).addTo(mymap)
+    } else {
+        journeyLine = null
+    }
+}
+function stopjourney() {
+    // Turn off journey mode
+    isJourneyMode = false
+    document.getElementById('journey-status').innerHTML = '🔴 Journey mode: OFF - Journey cleared!'
+    document.getElementById('startBtn').style.backgroundColor = '#4CAF50'
+    
+    // Remove all journey markers from map
+    journeyMarkers.forEach(function(marker) {
+        mymap.removeLayer(marker)
+    })
+    
+    // Remove the line if it exists
+    if (journeyLine) {
+        mymap.removeLayer(journeyLine)
+        journeyLine = null
+    }
+    
+    // Clear the arrays
+    journeyPoints = []
+    journeyMarkers = []
+    pinCount = 0
+    
+    alert('Journey cleared! All journey pins have been removed.')
+}
+
+// Handle map clicks for journey mode
+mymap.on('click', function(e) {
+    // Only work if journey mode is ON
+    if (!isJourneyMode) {
+        return
+    }
+    
+    // Get click coordinates
+    let lat = e.latlng.lat
+    let lng = e.latlng.lng
+    
+    // Add to points array
+    journeyPoints.push([lat, lng])
+    
+    // Create marker with step number
+    pinCount++
+    let marker = L.marker([lat, lng])
+        .bindPopup("Stop " + pinCount + ": " + lat.toFixed(4) + ", " + lng.toFixed(4))
+        .addTo(mymap)
+    
+    // Store marker
+    journeyMarkers.push(marker)
+    
+    // Update the line
+    updateJourneyLine()
+    
+    // Update status
+    document.getElementById('journey-status').innerHTML = 
+        '🟢 Journey mode: ON - ' + pinCount + ' pins placed'
+})
+</script>
+</html>
